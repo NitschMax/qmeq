@@ -1,0 +1,14 @@
+name: Probe macOS arm64 runners
+on:
+  push:
+    branches: [ci-probe]
+jobs:
+  probe:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-latest, macos-26, macos-14-arm64, macos-15-arm64]
+    steps:
+      - run: uname -m && sw_vers
