@@ -4,7 +4,7 @@ Installation of QmeQ
 QmeQ can be installed through [pip][pip] or by building it from source.
 To be able to use and build QmeQ you need to have:
 
-* [Python][Python] 3 with [setuptools][setuptools] installed,
+* [Python][Python] 3.9 or newer with [setuptools][setuptools] installed,
 * [Cython][Cython] and a C compiler compatible with it,
 * [NumPy][NumPy] package,
 * [SciPy][Scipy] package.
@@ -32,7 +32,7 @@ $ pip install qmeq
 or by going into the [downloaded source][qmeqsrc] directory and running
 
 ```bash
-$ python setup.py install
+$ pip install .
 ```
 
 We note that the binaries **pip** and **python** have to be in the system path.
@@ -40,11 +40,31 @@ We note that the binaries **pip** and **python** have to be in the system path.
 C compiler
 ----------
 
-For **Linux** and **Mac** we recommend to use the C compiler in the conventional
-[gcc][gcc] suite, which will be recognized by Cython. For **Windows** the
-**Visual Studio** or **Windows SDK C/C++** compiler can be used and more
-instructions how to setup these compilers to work with Cython are available
-[here][cext].
+Building QmeQ from source needs a C compiler. pip installs Cython, NumPy and
+SciPy for the build automatically.
+
+On **Linux** the conventional [gcc][gcc] compiler works out of the box,
+including OpenMP.
+
+On **Mac** the Apple clang compiler from the Xcode command line tools
+(`xcode-select --install`) is enough to build QmeQ. Apple clang does not ship
+the OpenMP runtime, so to run the parallel loops of the RTD approach on several
+cores install it with [Homebrew](https://brew.sh)
+
+```bash
+$ brew install libomp
+```
+
+and then install QmeQ. The build detects libomp automatically (set
+`QMEQ_LIBOMP_PREFIX` if it is installed in a non-standard location). Without
+libomp QmeQ is built and works normally, only without OpenMP parallelization.
+
+To build without OpenMP on any platform set the environment variable
+`QMEQ_DISABLE_OPENMP=1`.
+
+For **Windows** the **Visual Studio** or **Windows SDK C/C++** compiler can be
+used and more instructions how to setup these compilers to work with Cython are
+available [here][cext].
 
 NumPy and ATLAS/OpenBLAS/MKL
 ----------------------------
