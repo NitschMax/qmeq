@@ -1,13 +1,53 @@
-[project]
-requires-python = ">=3.6"
-
-
 [build-system]
 requires = [
-    "setuptools>=42",
-    "wheel",
-    "cython",
-    "numpy",
-    "scipy"
+    "setuptools>=77",
+    # legacy_implicit_noexcept (see setup.py) is a Cython 3 transition option
+    "cython>=3.0,<4",
+    # Building against NumPy 2 gives extensions that also run with NumPy 1.x
+    "numpy>=2.0",
+    # needed at build time for cimport scipy.linalg.cython_lapack
+    "scipy",
 ]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "qmeq"
+version = "1.1.1"
+description = "Package for transport calculations in quantum dots using approximate quantum master equations"
+readme = "README.rst"
+requires-python = ">=3.9"
+license = "BSD-2-Clause"
+license-files = ["LICENSE.md"]
+authors = [
+  {name = "Gediminas Kirsanskas"},
+  {name = "Martin Josefsson"},
+  {name = "Martin Leijnse"},
+  {name = "Andreas Wacker"},
+  {email = "qmeq.package@gmail.com"},
+]
+dependencies = [
+  "numpy>=1.23",
+  "scipy>=1.9",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX",
+    "Operating System :: Unix",
+    "Programming Language :: Cython",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.urls]
+Homepage = "https://github.com/gedaskir/qmeq"
+
+[tool.cibuildwheel]
+build = ["cp39-*", "cp310-*", "cp311-*", "cp312-*", "cp313-*", "cp314-*"]
+# musllinux is skipped since SciPy has no musllinux wheels for all versions
+skip = ["*-win32", "*-win_arm64", "*i686", "*musllinux*", "*ppc64le", "*s390x", "*universal2"]
+test-requires = "pytest"
+test-command = "pytest -p no:cacheprovider --pyargs qmeq.tests"
+
