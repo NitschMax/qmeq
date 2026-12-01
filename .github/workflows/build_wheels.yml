@@ -1,40 +1,109 @@
 name: Build
 
+# Builds and tests wheels for all supported platforms. Runs on pull requests
+# and pushes to master as a full test, and on tags to attach the wheels and
+# the source distribution to the GitHub release.
+
 on:
   push:
-    tags:
-      - '*'
+    branches: [master]
+    tags: ['*']
+  pull_request:
+  workflow_dispatch:
 
 jobs:
   build_wheels:
     name: Build wheels on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-20.04, windows-2019, macos-10.15]
+        # ubuntu-24.04-arm builds Linux aarch64, macos-15-intel builds macOS
+        # x86_64 and macos-26 builds macOS arm64, all natively, so that the
+        # OpenMP runtime matches the target architecture.
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, macos-26, windows-2022]
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+
+      # Used to host cibuildwheel
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Apple clang has no OpenMP runtime. libomp from conda-forge
+      # (llvm-openmp) is built for old macOS versions, so the wheels can keep
+      # a low minimum macOS version. delocate bundles it into the wheels.
+      - name: Install OpenMP runtime (macOS)
+        if: runner.os == 'macOS'
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: openmp
+          create-args: llvm-openmp
+          init-shell: none
+
+      - name: Configure OpenMP and deployment target (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          echo "QMEQ_LIBOMP_PREFIX=$MAMBA_ROOT_PREFIX/envs/openmp" >> "$GITHUB_ENV"
+          # conda-forge libomp requires macOS 11.0 on x86_64 and arm64
+          echo "MACOSX_DEPLOYMENT_TARGET=11.0" >> "$GITHUB_ENV"
+          ls "$MAMBA_ROOT_PREFIX/envs/openmp/include/omp.h" "$MAMBA_ROOT_PREFIX/envs/openmp/lib/libomp.dylib"
+          otool -l "$MAMBA_ROOT_PREFIX/envs/openmp/lib/libomp.dylib" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"
+
+      - name: Install cibuildwheel
+        run: python -m pip install cibuildwheel==4.3.5
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v1.11.1.post1
-        # to supply options, put them in 'env', like:
-        env:
-          CIBW_BEFORE_ALL_MACOS: bash scripts/cibw_before_all_macos.sh
-          CIBW_BUILD: cp36-* cp37-* cp38-* cp39-*
-          CIBW_SKIP: "*-win32 *-manylinux_i686 *aarch64 *ppc64le *s390x *universal2 *arm64"
-          CIBW_TEST_REQUIRES: pytest
-          CIBW_TEST_COMMAND: pytest --pyargs qmeq
+        # Configuration in [tool.cibuildwheel] in pyproject.toml
+        run: python -m cibuildwheel --output-dir wheelhouse
 
-      - uses: actions/upload-artifact@v2
+      - uses: actions/upload-artifact@v4
         with:
+          name: cibw-wheels-${{ matrix.os }}
           path: ./wheelhouse/*.whl
 
-      - name: Upload binaries to release
-        uses: svenstaro/upload-release-action@v2
+  build_sdist:
+    name: Build and test source distribution
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Build sdist
+        run: pipx run build --sdist
+
+      - name: Install sdist and run tests
+        run: |
+          python -m pip install dist/*.tar.gz pytest
+          cd /tmp && python -m pytest -p no:cacheprovider --pyargs qmeq.tests
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cibw-sdist
+          path: dist/*.tar.gz
+
+  upload_release:
+    name: Upload wheels and sdist to release
+    needs: [build_wheels, build_sdist]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cibw-*
+          path: dist
+          merge-multiple: true
+
+      - uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: ./wheelhouse/*.whl
+          file: dist/*
           tag: ${{ github.ref }}
           overwrite: true
           file_glob: true
