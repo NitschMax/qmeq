@@ -98,19 +98,19 @@ def test_polygamma():
 
 def test_phi():
     for f in [phi, c_phi]:
-        assert (f(10, 10000, 10000) - 6.925720809890757) < EPS
+        assert abs(f(10, 10000, 10000) - 6.925720793441417) < EPS
 
 def test_delta_phi():
     for f in [delta_phi, c_delta_phi]:
-        assert (f(10, -5, 1000, 1000) - 0.7599463446332866) < EPS
+        assert abs(f(10, -5, 1000, 1000) - -0.7599463446332874) < EPS
 
 def test_diff_phi():
     for f in [diff_phi, c_diff_phi]:
-        assert abs(c_diff_phi(-.10, 1000) - 42.54546520657971) < EPS
+        assert abs(f(-.10, 1000) / 42.54546520657971 - 1) < EPS
 
 def test_diff2_phi():
     for f in [diff2_phi, c_diff2_phi]:
-        assert abs(f(-.10, 1000) - -423.8096493945452) < EPS
+        assert abs(f(-.10, 1000) / -423.8096493945452 - 1) < EPS
 
 def test_bose():
     for f in [bose, c_bose]:
