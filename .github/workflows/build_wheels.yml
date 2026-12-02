@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - '*'
+  pull_request:
 
 jobs:
   build_wheels:
@@ -11,26 +12,41 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-20.04, windows-2019, macos-10.15]
+        # macos-15-intel builds x86_64 and macos-26 arm64 wheels
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022, macos-15-intel, macos-26]
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+
+      # Apple clang has no OpenMP runtime. libomp from conda-forge is built
+      # for macOS 11, so the wheels run on macOS 11 and newer.
+      - name: Install libomp (macOS)
+        if: runner.os == 'macOS'
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: openmp
+          create-args: llvm-openmp
+          init-shell: none
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v1.11.1.post1
+        uses: pypa/cibuildwheel@v4.3.5
         # to supply options, put them in 'env', like:
         env:
-          CIBW_BEFORE_ALL_MACOS: bash scripts/cibw_before_all_macos.sh
-          CIBW_BUILD: cp36-* cp37-* cp38-* cp39-*
-          CIBW_SKIP: "*-win32 *-manylinux_i686 *aarch64 *ppc64le *s390x *universal2 *arm64"
+          CIBW_BUILD: cp39-* cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*
+          CIBW_SKIP: "*-win32 *-manylinux_i686 *musllinux* *ppc64le *s390x *universal2"
           CIBW_TEST_REQUIRES: pytest
           CIBW_TEST_COMMAND: pytest --pyargs qmeq
+          # only used on macOS
+          QMEQ_LIBOMP_PREFIX: ${{ env.MAMBA_ROOT_PREFIX }}/envs/openmp
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
 
-      - uses: actions/upload-artifact@v2
+      - uses: actions/upload-artifact@v4
         with:
+          name: wheels-${{ matrix.os }}
           path: ./wheelhouse/*.whl
 
       - name: Upload binaries to release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
